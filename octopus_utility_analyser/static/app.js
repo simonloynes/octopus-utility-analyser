@@ -1098,6 +1098,12 @@ function syncHomeAssistantTheme() {
         ["--brand", ["--primary-color"]],
         ["--brand-text", ["--text-primary-color"]],
         ["--border", ["--divider-color"]],
+        ["--card-radius", ["--ha-card-border-radius"]],
+        ["--card-border-width", ["--ha-card-border-width"]],
+        ["--card-border-color", ["--ha-card-border-color", "--divider-color"]],
+        ["--card-shadow", ["--ha-card-box-shadow"]],
+        ["--app-font-family", ["--ha-font-family-body", "--paper-font-body1_-_font-family", "--paper-font-common-base_-_font-family"]],
+        ["--app-font-size", ["--ha-font-size-m"]],
       ];
 
       let appliedAny = false;
@@ -1105,6 +1111,19 @@ function syncHomeAssistantTheme() {
         const val = pick(...sourceVars);
         if (val) {
           rootStyle.setProperty(targetVar, val);
+          appliedAny = true;
+        }
+      }
+
+      const parentBody = window.parent.document.body;
+      if (parentBody) {
+        const bodyCs = window.parent.getComputedStyle(parentBody);
+        if (!pick("--ha-font-family-body", "--paper-font-body1_-_font-family", "--paper-font-common-base_-_font-family") && bodyCs.fontFamily) {
+          rootStyle.setProperty("--app-font-family", bodyCs.fontFamily);
+          appliedAny = true;
+        }
+        if (!pick("--ha-font-size-m") && bodyCs.fontSize) {
+          rootStyle.setProperty("--app-font-size", bodyCs.fontSize);
           appliedAny = true;
         }
       }
