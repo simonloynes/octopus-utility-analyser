@@ -1,0 +1,11 @@
+services:
+  utility-analyser:
+    build: ./octopus_utility_analyser
+    container_name: octopus-utility-analyser
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./docker-data:/data
+    environment:
+      - OCTOPUS_DB_PATH=/data/octopus.db
+    restart: unless-stopped

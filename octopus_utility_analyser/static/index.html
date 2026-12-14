@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Octopus Utility Analyser</title>
+  <link rel="stylesheet" href="static/styles.css?v=22">
+  <script src="static/app.js?v=22" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">⚡</span>
+        <div>
+          <h1>Octopus Utility Analyser</h1>
+          <p class="subtitle" id="db-range-label">Loading data…</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="month-controls" role="group" aria-label="Month selector">
+          <button type="button" class="btn btn-ghost" id="month-prev-btn" aria-label="Previous month">‹</button>
+          <label class="field">
+            <span>Month</span>
+            <input type="month" id="month-picker">
+          </label>
+          <button type="button" class="btn btn-ghost" id="month-next-btn" aria-label="Next month">›</button>
+        </div>
+
+        <label class="toggle-pill" title="Include or exclude daily standing charges from cost totals and charts">
+          <input type="checkbox" id="include-sc-toggle" checked>
+          <span>Include Standing Charge</span>
+        </label>
+
+        <button type="button" class="btn btn-ghost" id="open-settings-btn">
+          ⚙️ Settings
+        </button>
+
+        <button type="button" class="btn btn-primary" id="open-upload-btn">
+          Upload CSVs
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" aria-label="Usage summary">
+      <article class="card kpi-card">
+        <h2>House Electricity</h2>
+        <p class="kpi-value" id="kpi-elec-in">—</p>
+        <p class="kpi-sub" id="kpi-elec-in-cost">—</p>
+      </article>
+
+      <article class="card kpi-card">
+        <h2>Electricity Export</h2>
+        <p class="kpi-value export-val" id="kpi-elec-out">—</p>
+        <p class="kpi-sub" id="kpi-elec-out-credit">—</p>
+      </article>
+
+      <article class="card kpi-card">
+        <h2>Gas Import</h2>
+        <p class="kpi-value gas-val" id="kpi-gas-in">—</p>
+        <p class="kpi-sub" id="kpi-gas-in-cost">—</p>
+      </article>
+
+      <article class="card kpi-card ev-card">
+        <h2>EV Charging Impact</h2>
+        <p class="kpi-value ev-val" id="kpi-ev-days">—</p>
+        <p class="kpi-sub" id="kpi-ev-compare">Flag EV days below to compare</p>
+      </article>
+    </section>
+
+    <section class="charts-grid">
+      <article class="card chart-card chart-wide">
+        <div class="card-header">
+          <div>
+            <h2>Usage Over Time</h2>
+            <p class="card-hint">Daily House Electricity, EV Charging, Export, and Gas</p>
+          </div>
+          <div class="chart-controls">
+            <div class="preset-group" role="group" aria-label="Chart metric">
+              <button type="button" class="btn btn-ghost active" data-metric="kwh">kWh</button>
+              <button type="button" class="btn btn-ghost" data-metric="cost">Cost (£)</button>
+            </div>
+          </div>
+        </div>
+        <div class="chart-box" id="usage-chart-box">
+          <svg id="usage-chart" class="chart-svg" role="img" aria-label="Electricity and gas usage chart"></svg>
+          <div class="chart-tooltip" id="usage-tooltip" hidden></div>
+        </div>
+      </article>
+    </section>
+
+    <details open class="card collapsible-card calendar-section" aria-label="EV charging calendar">
+      <summary class="collapse-summary">
+        <div>
+          <h2>EV Charging Calendar</h2>
+          <p class="card-hint">Click any day (past or future) to pre-flag or toggle EV charging before CSVs are uploaded</p>
+        </div>
+        <span class="collapse-chevron" aria-hidden="true">▾</span>
+      </summary>
+
+      <div class="collapse-body">
+        <div class="calendar-toolbar">
+          <p class="card-hint" id="cal-calc-note">EV kWh &amp; cost on flagged days use your configured window (00:30–05:30), 7A @ 230V (1.61 kW / 0.805 kWh per 30m), minus non-EV overnight baseline.</p>
+          <div class="calendar-nav">
+            <button type="button" class="btn btn-ghost" id="cal-prev-btn" aria-label="Previous month">‹ Prev</button>
+            <span class="calendar-month-label" id="cal-month-label">—</span>
+            <button type="button" class="btn btn-ghost" id="cal-next-btn" aria-label="Next month">Next ›</button>
+            <button type="button" class="btn btn-ghost" id="cal-today-btn">Today</button>
+          </div>
+        </div>
+
+        <div class="calendar-grid-head" aria-hidden="true">
+          <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+        </div>
+        <div class="calendar-grid" id="calendar-grid"></div>
+      </div>
+    </details>
+
+    <details open class="card collapsible-card table-section">
+      <summary class="collapse-summary">
+        <div>
+          <h2 id="days-table-caption">Daily Breakdown &amp; EV Charging Log</h2>
+          <p class="card-hint">Hover any value to see the tariff rates &amp; standing charges applied; toggle EV Charged to recalculate averages</p>
+        </div>
+        <span class="collapse-chevron" aria-hidden="true">▾</span>
+      </summary>
+
+      <div class="collapse-body">
+        <div tabindex="0" role="region" aria-labelledby="days-table-caption" class="table-wrapper" id="days-table-wrapper">
+          <table id="days-table">
+            <caption class="sr-only">Daily electricity, gas, cost, and EV charging flags</caption>
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col" class="num">Elec Import (kWh)</th>
+                <th scope="col" class="num">EV Est. (kWh / £)</th>
+                <th scope="col" class="num">Elec Export (kWh)</th>
+                <th scope="col" class="num">Net Elec (kWh)</th>
+                <th scope="col" class="num">Gas (kWh)</th>
+                <th scope="col" class="num">Net Cost (£)</th>
+                <th scope="col">EV Charged</th>
+                <th scope="col">Note</th>
+              </tr>
+            </thead>
+            <tbody id="days-tbody">
+              <tr><td colspan="9" class="empty-cell">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="chart-tooltip table-tooltip" id="table-tooltip" hidden></div>
+    </details>
+  </main>
+
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-dialog-title">
+    <div class="dialog-body">
+      <div class="dialog-header">
+        <h2 id="settings-dialog-title">Settings: EV Window &amp; Tariffs</h2>
+        <button type="button" class="btn btn-ghost" id="close-settings-btn" aria-label="Close settings">✕</button>
+      </div>
+
+      <section class="settings-section" aria-label="EV charging segregation settings">
+        <h3 class="ev-settings-title">⚡ EV Window &amp; Limit</h3>
+        <form id="ev-settings-form" class="ev-settings-form">
+          <label class="field">
+            <span>Start</span>
+            <input type="time" id="ev-window-start" value="00:30" required>
+          </label>
+          <label class="field">
+            <span>End</span>
+            <input type="time" id="ev-window-end" value="05:30" required>
+          </label>
+          <label class="field">
+            <span>Amps</span>
+            <input type="number" id="ev-amps" min="1" max="100" step="0.5" value="7" required>
+          </label>
+          <label class="field">
+            <span>Volts</span>
+            <input type="number" id="ev-volts" min="100" max="260" step="1" value="230" required>
+          </label>
+          <label class="field">
+            <span>Method</span>
+            <select id="ev-method">
+              <option value="baseline_capped" selected>Baseline + Amp Cap</option>
+              <option value="capped_only">Amp Cap Only</option>
+            </select>
+          </label>
+          <span class="ev-power-badge" id="ev-power-badge">1.61 kW (0.805 kWh/30m)</span>
+          <button type="submit" class="btn btn-primary">Apply EV Settings</button>
+        </form>
+      </section>
+
+      <hr class="settings-divider">
+
+      <section class="settings-section" aria-label="Tariff periods">
+        <h3 class="tariff-bar-title">🏷️ Tariff Periods</h3>
+        <form id="tariff-form" class="tariff-form">
+          <label class="field">
+            <span>Meter</span>
+            <select id="tariff-meter">
+              <option value="electricity_import" selected>Elec Import</option>
+              <option value="electricity_export">Elec Export</option>
+              <option value="gas_import">Gas Import</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Name</span>
+            <input type="text" id="tariff-name" placeholder="e.g. Fixed Day &amp; Night" required>
+          </label>
+          <label class="field">
+            <span>From</span>
+            <input type="date" id="tariff-start" required>
+          </label>
+          <label class="field">
+            <span>To (opt)</span>
+            <input type="date" id="tariff-end">
+          </label>
+          <button type="submit" class="btn btn-primary">Add Tariff</button>
+        </form>
+        <div class="tariff-chips" id="tariff-chips"></div>
+      </section>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="done-settings-btn">Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="upload-dialog" aria-labelledby="upload-dialog-title">
+    <form id="upload-form" class="dialog-body">
+      <div class="dialog-header">
+        <h2 id="upload-dialog-title">Upload Octopus Energy CSVs</h2>
+        <button type="button" class="btn btn-ghost" id="close-upload-btn" aria-label="Close dialog">✕</button>
+      </div>
+
+      <p class="dialog-desc">
+        Select one or more CSV files (electricity import, electricity export, gas import). Overlapping dates are automatically deduplicated.
+      </p>
+
+      <label class="field">
+        <span>Meter Type</span>
+        <select name="meter_type" id="upload-meter-type">
+          <option value="auto" selected>Auto-detect from filename</option>
+          <option value="electricity_import">Electricity Import</option>
+          <option value="electricity_export">Electricity Export</option>
+          <option value="gas_import">Gas Import</option>
+        </select>
+      </label>
+
+      <label class="file-drop" id="file-drop-zone">
+        <input type="file" id="csv-files-input" name="files" accept=".csv,text/csv" multiple required>
+        <span>Choose CSV files or drag &amp; drop here</span>
+      </label>
+
+      <div id="upload-status" class="upload-status" role="status" aria-live="polite"></div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="cancel-upload-btn">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="submit-upload-btn">Import CSVs</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

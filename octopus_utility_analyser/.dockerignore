@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+octopus.db
+octopus.db-shm
+octopus.db-wal
+docker-data/
+data/
+tests/
+.git/
