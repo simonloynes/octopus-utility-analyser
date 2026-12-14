@@ -24,9 +24,6 @@ const els = {
   evMethod: document.getElementById("ev-method"),
   evPowerBadge: document.getElementById("ev-power-badge"),
   metricButtons: document.querySelectorAll("[data-metric]"),
-  calPrevBtn: document.getElementById("cal-prev-btn"),
-  calNextBtn: document.getElementById("cal-next-btn"),
-  calTodayBtn: document.getElementById("cal-today-btn"),
   calMonthLabel: document.getElementById("cal-month-label"),
   calGrid: document.getElementById("calendar-grid"),
   calCalcNote: document.getElementById("cal-calc-note"),
@@ -37,7 +34,7 @@ const els = {
   tariffName: document.getElementById("tariff-name"),
   tariffStart: document.getElementById("tariff-start"),
   tariffEnd: document.getElementById("tariff-end"),
-  tariffChips: document.getElementById("tariff-chips"),
+  tariffTbody: document.getElementById("tariff-tbody"),
   dbRestoreForm: document.getElementById("db-restore-form"),
   dbRestoreInput: document.getElementById("db-restore-input"),
   dbRestoreStatus: document.getElementById("db-restore-status"),
@@ -45,15 +42,13 @@ const els = {
   kpiElecInCost: document.getElementById("kpi-elec-in-cost"),
   kpiElecOut: document.getElementById("kpi-elec-out"),
   kpiElecOutCredit: document.getElementById("kpi-elec-out-credit"),
+  kpiNetGrid: document.getElementById("kpi-net-grid"),
+  kpiNetGridSub: document.getElementById("kpi-net-grid-sub"),
   kpiGasIn: document.getElementById("kpi-gas-in"),
   kpiGasInCost: document.getElementById("kpi-gas-in-cost"),
   kpiEvDays: document.getElementById("kpi-ev-days"),
   kpiEvCompare: document.getElementById("kpi-ev-compare"),
   daysTbody: document.getElementById("days-tbody"),
-  uploadDialog: document.getElementById("upload-dialog"),
-  openUploadBtn: document.getElementById("open-upload-btn"),
-  closeUploadBtn: document.getElementById("close-upload-btn"),
-  cancelUploadBtn: document.getElementById("cancel-upload-btn"),
   settingsDialog: document.getElementById("settings-dialog"),
   openSettingsBtn: document.getElementById("open-settings-btn"),
   closeSettingsBtn: document.getElementById("close-settings-btn"),
@@ -138,7 +133,7 @@ async function loadMeta({ resetRange = false } = {}) {
   state.maxDate = meta.max_date;
 
   if (!meta.min_date || !meta.max_date) {
-    els.dbRangeLabel.textContent = "No readings imported yet — click Upload CSVs";
+    els.dbRangeLabel.textContent = "No readings imported yet — open Config & Data to upload CSVs";
     setMonthState(new Date().toISOString().slice(0, 7));
     return;
   }
@@ -189,7 +184,7 @@ async function refreshDashboard() {
 
   applySettingsToForm(summary.ev_settings);
   state.lastData = { summary, series, days, tariffs };
-  renderTariffChips(tariffs);
+  renderTariffTable(tariffs);
   renderFromState();
   await renderCalendar();
 }
@@ -200,33 +195,73 @@ const METER_META = {
   gas_import: { label: "Gas", color: "var(--gas)" },
 };
 
-function renderTariffChips(tariffs) {
-  els.tariffChips.innerHTML = "";
+function renderTariffTable(tariffs) {
+  els.tariffTbody.innerHTML = "";
   if (!tariffs.length) {
-    const empty = document.createElement("span");
-    empty.className = "card-hint";
-    empty.textContent = "No tariffs added yet";
-    els.tariffChips.appendChild(empty);
+    els.tariffTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No tariffs added yet.</td></tr>';
     return;
   }
-  for (const tf of tariffs) {
-    const chip = document.createElement("span");
-    chip.className = "tariff-chip";
-    chip.dataset.meter = tf.meter_type;
-    const meterLabel = METER_META[tf.meter_type]?.label || tf.meter_type;
-    const range = tf.end_date ? `${tf.start_date} → ${tf.end_date}` : `${tf.start_date} → ongoing`;
-    chip.textContent = `${meterLabel}: ${tf.name} (${range})`;
 
-    const del = document.createElement("button");
-    del.type = "button";
-    del.setAttribute("aria-label", `Remove ${tf.name}`);
-    del.textContent = "✕";
-    del.addEventListener("click", async () => {
+  for (const tf of tariffs) {
+    const tr = document.createElement("tr");
+    const meterLabel = METER_META[tf.meter_type]?.label || tf.meter_type;
+
+    const tdMeter = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = "tariff-badge";
+    badge.dataset.meter = tf.meter_type;
+    badge.textContent = meterLabel;
+    tdMeter.appendChild(badge);
+
+    const tdName = document.createElement("td");
+    tdName.textContent = tf.name;
+
+    const tdStart = document.createElement("td");
+    tdStart.textContent = tf.start_date;
+
+    const tdEnd = document.createElement("td");
+    const endInput = document.createElement("input");
+    endInput.type = "date";
+    endInput.className = "tariff-end-input";
+    endInput.value = tf.end_date || "";
+    endInput.title = "Leave blank for ongoing/current tariff";
+    endInput.setAttribute("aria-label", `End date for ${tf.name}`);
+    endInput.addEventListener("change", async () => {
+      await fetchJson(`api/tariffs/${tf.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          meter_type: tf.meter_type,
+          name: tf.name,
+          start_date: tf.start_date,
+          end_date: endInput.value || null,
+          note: tf.note || "",
+        }),
+      });
+      await refreshDashboard();
+    });
+    tdEnd.appendChild(endInput);
+    if (!tf.end_date) {
+      const ongoing = document.createElement("span");
+      ongoing.className = "card-hint";
+      ongoing.style.marginLeft = "0.4rem";
+      ongoing.textContent = "Ongoing";
+      tdEnd.appendChild(ongoing);
+    }
+
+    const tdActions = document.createElement("td");
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn btn-ghost";
+    delBtn.textContent = "Delete";
+    delBtn.addEventListener("click", async () => {
       await fetchJson(`api/tariffs/${tf.id}`, { method: "DELETE" });
       await refreshDashboard();
     });
-    chip.appendChild(del);
-    els.tariffChips.appendChild(chip);
+    tdActions.appendChild(delBtn);
+
+    tr.append(tdMeter, tdName, tdStart, tdEnd, tdActions);
+    els.tariffTbody.appendChild(tr);
   }
 }
 
@@ -315,7 +350,13 @@ function renderSummary(s) {
   }
 
   els.kpiElecOut.textContent = `${s.electricity_export.kwh.toFixed(1)} kWh`;
-  els.kpiElecOutCredit.textContent = `£${s.electricity_export.credit_gbp.toFixed(2)} credit · Net grid: ${s.net_electricity_kwh.toFixed(1)} kWh`;
+  els.kpiElecOutCredit.textContent = `£${s.electricity_export.credit_gbp.toFixed(2)} credit`;
+
+  const netElec = s.net_electricity_kwh;
+  const netSign = netElec >= 0 ? "" : "−";
+  els.kpiNetGrid.textContent = `${netSign}${Math.abs(netElec).toFixed(1)} kWh`;
+  const netCost = (s.electricity_import.total_cost_gbp - s.electricity_export.credit_gbp);
+  els.kpiNetGridSub.textContent = `In ${s.electricity_import.kwh.toFixed(1)} − Out ${s.electricity_export.kwh.toFixed(1)} kWh · Net £${netCost.toFixed(2)}`;
 
   els.kpiGasIn.textContent = `${s.gas_import.kwh.toFixed(1)} kWh`;
   if (state.includeSc) {
@@ -744,13 +785,22 @@ function renderDaysTable(days) {
     thDate.scope = "row";
     thDate.textContent = day.date;
     const applied = day.tariffs_applied || {};
+    const dotWrap = document.createElement("span");
+    dotWrap.className = "tariff-dots";
     for (const [meter, tName] of Object.entries(applied)) {
       if (!tName) continue;
-      const tBadge = document.createElement("span");
-      tBadge.className = "tariff-badge";
-      tBadge.dataset.meter = meter;
-      tBadge.textContent = `${METER_META[meter]?.label || meter}: ${tName}`;
-      thDate.appendChild(tBadge);
+      const dot = document.createElement("span");
+      dot.className = "tariff-dot";
+      dot.dataset.meter = meter;
+      dot.setAttribute("aria-label", `${METER_META[meter]?.label || meter}: ${tName}`);
+      attachTariffTooltip(
+        dot,
+        `<strong>${METER_META[meter]?.label || meter} Tariff</strong><div>${tName}</div>`
+      );
+      dotWrap.appendChild(dot);
+    }
+    if (dotWrap.childNodes.length) {
+      thDate.appendChild(dotWrap);
     }
 
     const tdElecIn = document.createElement("td");
@@ -939,29 +989,9 @@ function wireEvents() {
     });
   });
 
-  els.calPrevBtn.addEventListener("click", () => {
-    selectMonth(shiftMonth(state.calendarMonth, -1));
-  });
-
-  els.calNextBtn.addEventListener("click", () => {
-    selectMonth(shiftMonth(state.calendarMonth, 1));
-  });
-
-  els.calTodayBtn.addEventListener("click", () => {
-    selectMonth(new Date().toISOString().slice(0, 7));
-  });
-
-  els.openUploadBtn.addEventListener("click", () => {
-    els.uploadStatus.textContent = "";
-    els.uploadDialog.showModal();
-  });
-
-  const closeDialog = () => els.uploadDialog.close();
-  els.closeUploadBtn.addEventListener("click", closeDialog);
-  els.cancelUploadBtn.addEventListener("click", closeDialog);
-
   els.openSettingsBtn.addEventListener("click", () => {
     els.dbRestoreStatus.textContent = "";
+    els.uploadStatus.textContent = "";
     els.settingsDialog.showModal();
   });
   const closeSettings = () => els.settingsDialog.close();
@@ -1023,7 +1053,6 @@ function wireEvents() {
       els.uploadStatus.textContent = `Imported ${result.ingested.length} file(s), ${total} rows.`;
       await loadMeta({ resetRange: true });
       await refreshDashboard();
-      setTimeout(() => els.uploadDialog.close(), 700);
     } catch (err) {
       els.uploadStatus.textContent = `Error: ${err.message}`;
     }
@@ -1046,9 +1075,7 @@ function wireEvents() {
 async function init() {
   wireEvents();
   await loadMeta({ resetRange: true });
-  if (state.minDate && state.maxDate) {
-    await refreshDashboard();
-  }
+  await refreshDashboard();
 }
 
 init().catch((err) => {

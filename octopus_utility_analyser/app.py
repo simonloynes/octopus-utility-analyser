@@ -221,6 +221,8 @@ def create_tariff(payload: TariffPayload):
         datetime.strptime(payload.start_date, "%Y-%m-%d")
         if payload.end_date:
             datetime.strptime(payload.end_date, "%Y-%m-%d")
+            if payload.end_date < payload.start_date:
+                raise HTTPException(status_code=400, detail="End date cannot be before start date")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Dates must be YYYY-MM-DD") from exc
 
@@ -235,6 +237,42 @@ def create_tariff(payload: TariffPayload):
             "SELECT id, meter_type, name, start_date, end_date, note FROM tariffs WHERE id = ?",
             (cur.lastrowid,),
         ).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+@app.put("/api/tariffs/{tariff_id}")
+def update_tariff(tariff_id: int, payload: TariffPayload):
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Tariff name is required")
+    try:
+        datetime.strptime(payload.start_date, "%Y-%m-%d")
+        if payload.end_date:
+            datetime.strptime(payload.end_date, "%Y-%m-%d")
+            if payload.end_date < payload.start_date:
+                raise HTTPException(status_code=400, detail="End date cannot be before start date")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Dates must be YYYY-MM-DD") from exc
+
+    conn = get_connection()
+    try:
+        conn.execute(
+            """
+            UPDATE tariffs
+            SET meter_type = ?, name = ?, start_date = ?, end_date = ?, note = ?
+            WHERE id = ?
+            """,
+            (payload.meter_type, name, payload.start_date, payload.end_date or None, payload.note.strip(), tariff_id),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT id, meter_type, name, start_date, end_date, note FROM tariffs WHERE id = ?",
+            (tariff_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Tariff not found")
         return dict(row)
     finally:
         conn.close()

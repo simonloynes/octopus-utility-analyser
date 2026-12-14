@@ -111,6 +111,15 @@ def test_ingest_deduplication_and_api(tmp_path, monkeypatch):
         assert days_with_tariffs[1]["tariffs_applied"]["electricity_import"] == "Variable"
         assert days_with_tariffs[0]["tariffs_applied"]["electricity_export"] == "Outgoing Octopus"
         assert days_with_tariffs[0]["tariffs_applied"]["gas_import"] == "Flexible Gas"
+
+        # Update tariff end_date via PUT
+        updated_t2 = client.put(
+            f"/api/tariffs/{t2['id']}",
+            json={"meter_type": "electricity_import", "name": "Fixed Day & Night", "start_date": "2026-11-02", "end_date": "2026-11-30"},
+        )
+        assert updated_t2.status_code == 200
+        assert updated_t2.json()["end_date"] == "2026-11-30"
+
         for tid in (t1["id"], t2["id"], t3["id"], t4["id"]):
             assert client.delete(f"/api/tariffs/{tid}").status_code == 200
 

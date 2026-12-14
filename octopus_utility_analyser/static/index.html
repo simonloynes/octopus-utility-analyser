@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <title>Octopus Utility Analyser</title>
-  <link rel="stylesheet" href="static/styles.css?v=23">
-  <script src="static/app.js?v=23" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=24">
+  <script src="static/app.js?v=25" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -22,10 +22,7 @@
       <div class="controls">
         <div class="month-controls" role="group" aria-label="Month selector">
           <button type="button" class="btn btn-ghost" id="month-prev-btn" aria-label="Previous month">‹</button>
-          <label class="field">
-            <span>Month</span>
-            <input type="month" id="month-picker">
-          </label>
+          <input type="month" id="month-picker" aria-label="Select month" class="month-input">
           <button type="button" class="btn btn-ghost" id="month-next-btn" aria-label="Next month">›</button>
         </div>
 
@@ -35,11 +32,7 @@
         </label>
 
         <button type="button" class="btn btn-ghost" id="open-settings-btn">
-          ⚙️ Settings
-        </button>
-
-        <button type="button" class="btn btn-primary" id="open-upload-btn">
-          Upload CSVs
+          🛠️ Config &amp; Data
         </button>
       </div>
     </div>
@@ -57,6 +50,12 @@
         <h2>Electricity Export</h2>
         <p class="kpi-value export-val" id="kpi-elec-out">—</p>
         <p class="kpi-sub" id="kpi-elec-out-credit">—</p>
+      </article>
+
+      <article class="card kpi-card">
+        <h2>Net Grid (In − Out)</h2>
+        <p class="kpi-value net-val" id="kpi-net-grid">—</p>
+        <p class="kpi-sub" id="kpi-net-grid-sub">—</p>
       </article>
 
       <article class="card kpi-card">
@@ -105,12 +104,7 @@
       <div class="collapse-body">
         <div class="calendar-toolbar">
           <p class="card-hint" id="cal-calc-note">EV kWh &amp; cost on flagged days use your configured window (00:30–05:30), 7A @ 230V (1.61 kW / 0.805 kWh per 30m), minus non-EV overnight baseline.</p>
-          <div class="calendar-nav">
-            <button type="button" class="btn btn-ghost" id="cal-prev-btn" aria-label="Previous month">‹ Prev</button>
-            <span class="calendar-month-label" id="cal-month-label">—</span>
-            <button type="button" class="btn btn-ghost" id="cal-next-btn" aria-label="Next month">Next ›</button>
-            <button type="button" class="btn btn-ghost" id="cal-today-btn">Today</button>
-          </div>
+          <span class="calendar-month-label" id="cal-month-label">—</span>
         </div>
 
         <div class="calendar-grid-head" aria-hidden="true">
@@ -159,9 +153,32 @@
   <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-dialog-title">
     <div class="dialog-body">
       <div class="dialog-header">
-        <h2 id="settings-dialog-title">Settings: EV Window &amp; Tariffs</h2>
-        <button type="button" class="btn btn-ghost" id="close-settings-btn" aria-label="Close settings">✕</button>
+        <h2 id="settings-dialog-title">🛠️ Config &amp; Data Management</h2>
+        <button type="button" class="btn btn-ghost" id="close-settings-btn" aria-label="Close config panel">✕</button>
       </div>
+
+      <section class="settings-section" aria-label="Upload Octopus CSVs">
+        <h3 class="ev-settings-title">📄 Upload Octopus CSVs</h3>
+        <form id="upload-form" class="upload-inline-form">
+          <label class="field">
+            <span>Meter</span>
+            <select name="meter_type" id="upload-meter-type">
+              <option value="auto" selected>Auto-detect from filename</option>
+              <option value="electricity_import">Electricity Import</option>
+              <option value="electricity_export">Electricity Export</option>
+              <option value="gas_import">Gas Import</option>
+            </select>
+          </label>
+          <label class="file-drop file-drop-compact" id="file-drop-zone">
+            <input type="file" id="csv-files-input" name="files" accept=".csv,text/csv" multiple required>
+            <span>Choose CSV files or drag &amp; drop here</span>
+          </label>
+          <button type="submit" class="btn btn-primary" id="submit-upload-btn">Import CSVs</button>
+        </form>
+        <div id="upload-status" class="upload-status" role="status" aria-live="polite"></div>
+      </section>
+
+      <hr class="settings-divider">
 
       <section class="settings-section" aria-label="EV charging segregation settings">
         <h3 class="ev-settings-title">⚡ EV Window &amp; Limit</h3>
@@ -198,6 +215,7 @@
 
       <section class="settings-section" aria-label="Tariff periods">
         <h3 class="tariff-bar-title">🏷️ Tariff Periods</h3>
+        <p class="card-hint">Set both Start &amp; End for historical tariffs, or leave End blank for your current ongoing tariff.</p>
         <form id="tariff-form" class="tariff-form">
           <label class="field">
             <span>Meter</span>
@@ -212,16 +230,31 @@
             <input type="text" id="tariff-name" placeholder="e.g. Fixed Day &amp; Night" required>
           </label>
           <label class="field">
-            <span>From</span>
+            <span>Start</span>
             <input type="date" id="tariff-start" required>
           </label>
           <label class="field">
-            <span>To (opt)</span>
+            <span>End (opt)</span>
             <input type="date" id="tariff-end">
           </label>
           <button type="submit" class="btn btn-primary">Add Tariff</button>
         </form>
-        <div class="tariff-chips" id="tariff-chips"></div>
+        <div class="tariff-table-wrap">
+          <table class="tariff-table" id="tariff-table">
+            <thead>
+              <tr>
+                <th scope="col">Meter</th>
+                <th scope="col">Tariff Name</th>
+                <th scope="col">Start</th>
+                <th scope="col">End</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tariff-tbody">
+              <tr><td colspan="5" class="empty-cell">No tariffs added yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <hr class="settings-divider">
@@ -242,41 +275,6 @@
         <button type="button" class="btn btn-ghost" id="done-settings-btn">Done</button>
       </div>
     </div>
-  </dialog>
-
-  <dialog id="upload-dialog" aria-labelledby="upload-dialog-title">
-    <form id="upload-form" class="dialog-body">
-      <div class="dialog-header">
-        <h2 id="upload-dialog-title">Upload Octopus Energy CSVs</h2>
-        <button type="button" class="btn btn-ghost" id="close-upload-btn" aria-label="Close dialog">✕</button>
-      </div>
-
-      <p class="dialog-desc">
-        Select one or more CSV files (electricity import, electricity export, gas import). Overlapping dates are automatically deduplicated.
-      </p>
-
-      <label class="field">
-        <span>Meter Type</span>
-        <select name="meter_type" id="upload-meter-type">
-          <option value="auto" selected>Auto-detect from filename</option>
-          <option value="electricity_import">Electricity Import</option>
-          <option value="electricity_export">Electricity Export</option>
-          <option value="gas_import">Gas Import</option>
-        </select>
-      </label>
-
-      <label class="file-drop" id="file-drop-zone">
-        <input type="file" id="csv-files-input" name="files" accept=".csv,text/csv" multiple required>
-        <span>Choose CSV files or drag &amp; drop here</span>
-      </label>
-
-      <div id="upload-status" class="upload-status" role="status" aria-live="polite"></div>
-
-      <div class="dialog-actions">
-        <button type="button" class="btn btn-ghost" id="cancel-upload-btn">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="submit-upload-btn">Import CSVs</button>
-      </div>
-    </form>
   </dialog>
 </body>
 </html>

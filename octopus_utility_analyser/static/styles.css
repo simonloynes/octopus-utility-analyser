@@ -169,7 +169,8 @@ h1 {
 }
 
 .field input,
-.field select {
+.field select,
+.month-input {
   font: inherit;
   color: var(--text);
   background: var(--surface-alt);
@@ -333,6 +334,84 @@ h1 {
   color: var(--gas);
 }
 
+.tariff-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: 0.45rem;
+  vertical-align: middle;
+}
+
+.tariff-dot {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 999px;
+  background: var(--brand);
+  cursor: help;
+}
+
+.tariff-dot[data-meter="electricity_export"] {
+  background: var(--export);
+}
+
+.tariff-dot[data-meter="gas_import"] {
+  background: var(--gas);
+}
+
+.tariff-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.tariff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.tariff-table th,
+.tariff-table td {
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tariff-table th {
+  background: var(--surface-alt);
+  font-weight: 600;
+}
+
+.tariff-table tr:last-child td {
+  border-bottom: none;
+}
+
+.tariff-end-input {
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--text);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  padding: 0.2rem 0.4rem;
+}
+
+.upload-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.file-drop-compact {
+  padding: 0.55rem 0.9rem;
+  font-size: 0.85rem;
+  flex: 1;
+  min-width: 220px;
+}
+
 .btn {
   font: inherit;
   font-size: 0.875rem;
@@ -410,6 +489,7 @@ select:focus-visible {
 }
 
 .kpi-value.export-val { color: var(--export); }
+.kpi-value.net-val { color: var(--text); }
 .kpi-value.gas-val { color: var(--gas); }
 .kpi-value.ev-val { color: var(--ev); }
 
