@@ -1072,7 +1072,61 @@ function wireEvents() {
   }
 }
 
+function syncHomeAssistantTheme() {
+  if (window.self === window.top) return;
+  try {
+    const parentRoot = window.parent.document.documentElement;
+    if (!parentRoot) return;
+
+    const applyParentTheme = () => {
+      const cs = window.parent.getComputedStyle(parentRoot);
+      const rootStyle = document.documentElement.style;
+      const pick = (...vars) => {
+        for (const v of vars) {
+          const val = cs.getPropertyValue(v).trim();
+          if (val) return val;
+        }
+        return "";
+      };
+
+      const mappings = [
+        ["--bg", ["--primary-background-color"]],
+        ["--surface", ["--ha-card-background", "--card-background-color"]],
+        ["--surface-alt", ["--secondary-background-color"]],
+        ["--text", ["--primary-text-color"]],
+        ["--muted", ["--secondary-text-color"]],
+        ["--brand", ["--primary-color"]],
+        ["--brand-text", ["--text-primary-color"]],
+        ["--border", ["--divider-color"]],
+      ];
+
+      let appliedAny = false;
+      for (const [targetVar, sourceVars] of mappings) {
+        const val = pick(...sourceVars);
+        if (val) {
+          rootStyle.setProperty(targetVar, val);
+          appliedAny = true;
+        }
+      }
+
+      if (appliedAny) {
+        const scheme = cs.colorScheme || parentRoot.style.colorScheme;
+        if (scheme === "dark" || scheme === "light") {
+          rootStyle.colorScheme = scheme;
+        }
+      }
+    };
+
+    applyParentTheme();
+    const observer = new MutationObserver(applyParentTheme);
+    observer.observe(parentRoot, { attributes: true, attributeFilter: ["style", "class"] });
+  } catch {
+    // Cross-origin or standalone context; fall back to built-in light-dark() theme.
+  }
+}
+
 async function init() {
+  syncHomeAssistantTheme();
   wireEvents();
   await loadMeta({ resetRange: true });
   await refreshDashboard();
