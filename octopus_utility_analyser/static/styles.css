@@ -548,6 +548,24 @@ select:focus-visible {
   margin: 0.25rem 0;
 }
 
+.db-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.db-actions-row a.btn {
+  text-decoration: none;
+}
+
+.db-restore-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
 /* EV Charging Calendar */
 .calendar-nav {
   display: flex;

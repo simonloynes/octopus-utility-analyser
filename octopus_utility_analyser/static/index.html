@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <title>Octopus Utility Analyser</title>
-  <link rel="stylesheet" href="static/styles.css?v=22">
-  <script src="static/app.js?v=22" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=23">
+  <script src="static/app.js?v=23" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -222,6 +222,20 @@
           <button type="submit" class="btn btn-primary">Add Tariff</button>
         </form>
         <div class="tariff-chips" id="tariff-chips"></div>
+      </section>
+
+      <hr class="settings-divider">
+
+      <section class="settings-section" aria-label="Database backup and restore">
+        <h3 class="ev-settings-title">💾 Database Backup &amp; Restore</h3>
+        <div class="db-actions-row">
+          <a href="api/db/export" download="octopus.db" class="btn btn-ghost">Export octopus.db</a>
+          <form id="db-restore-form" class="db-restore-form">
+            <input type="file" id="db-restore-input" accept=".db,.sqlite,.sqlite3" required>
+            <button type="submit" class="btn btn-primary">Restore DB</button>
+          </form>
+        </div>
+        <div id="db-restore-status" class="upload-status" role="status" aria-live="polite"></div>
       </section>
 
       <div class="dialog-actions">

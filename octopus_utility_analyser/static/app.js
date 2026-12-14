@@ -38,6 +38,9 @@ const els = {
   tariffStart: document.getElementById("tariff-start"),
   tariffEnd: document.getElementById("tariff-end"),
   tariffChips: document.getElementById("tariff-chips"),
+  dbRestoreForm: document.getElementById("db-restore-form"),
+  dbRestoreInput: document.getElementById("db-restore-input"),
+  dbRestoreStatus: document.getElementById("db-restore-status"),
   kpiElecIn: document.getElementById("kpi-elec-in"),
   kpiElecInCost: document.getElementById("kpi-elec-in-cost"),
   kpiElecOut: document.getElementById("kpi-elec-out"),
@@ -958,11 +961,29 @@ function wireEvents() {
   els.cancelUploadBtn.addEventListener("click", closeDialog);
 
   els.openSettingsBtn.addEventListener("click", () => {
+    els.dbRestoreStatus.textContent = "";
     els.settingsDialog.showModal();
   });
   const closeSettings = () => els.settingsDialog.close();
   els.closeSettingsBtn.addEventListener("click", closeSettings);
   els.doneSettingsBtn.addEventListener("click", closeSettings);
+
+  els.dbRestoreForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const file = els.dbRestoreInput.files?.[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append("file", file);
+    els.dbRestoreStatus.textContent = "Restoring database…";
+    try {
+      const res = await fetchJson("api/db/restore", { method: "POST", body: formData });
+      els.dbRestoreStatus.textContent = `Restored ${res.total_readings.toLocaleString()} intervals.`;
+      await loadMeta({ resetRange: true });
+      await refreshDashboard();
+    } catch (err) {
+      els.dbRestoreStatus.textContent = `Error: ${err.message}`;
+    }
+  });
 
   els.fileDropZone.addEventListener("dragover", (e) => {
     e.preventDefault();

@@ -5,14 +5,16 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+import sqlite3
+import tempfile
 from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from db import DEFAULT_SETTINGS, METER_TYPES, get_connection, init_db
+from db import DEFAULT_SETTINGS, METER_TYPES, get_connection, get_db_path, init_db
 from ingest import ingest_csv_text
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -798,3 +800,69 @@ async def upload_csvs(
     finally:
         conn.close()
     return {"ingested": results}
+
+
+@app.get("/api/db/export")
+def export_database():
+    """Create a consistent SQLite snapshot and return it as a downloadable octopus.db file."""
+    init_db()
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+    src = get_connection()
+    dst = sqlite3.connect(tmp_path)
+    try:
+        src.backup(dst)
+        dst.close()
+        data = tmp_path.read_bytes()
+    finally:
+        src.close()
+        tmp_path.unlink(missing_ok=True)
+    return Response(
+        content=data,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": 'attachment; filename="octopus.db"'},
+    )
+
+
+@app.post("/api/db/restore")
+async def restore_database(file: UploadFile = File(...)):
+    """Validate an uploaded SQLite database and restore it into the active DB."""
+    raw_bytes = await file.read()
+    if not raw_bytes.startswith(b"SQLite format 3\x00"):
+        raise HTTPException(status_code=400, detail="Uploaded file is not a valid SQLite database.")
+
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tmp:
+        tmp.write(raw_bytes)
+        tmp_path = Path(tmp.name)
+
+    try:
+        src = sqlite3.connect(tmp_path)
+        try:
+            tables = {
+                r[0]
+                for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+            }
+            if "readings" not in tables:
+                raise HTTPException(
+                    status_code=400,
+                    detail="SQLite file is missing the 'readings' table.",
+                )
+            init_db()
+            dst = sqlite3.connect(get_db_path())
+            try:
+                src.backup(dst)
+                dst.commit()
+            finally:
+                dst.close()
+        finally:
+            src.close()
+
+        init_db()
+        check = get_connection()
+        try:
+            count = check.execute("SELECT COUNT(*) FROM readings").fetchone()[0]
+        finally:
+            check.close()
+        return {"restored": True, "total_readings": count}
+    finally:
+        tmp_path.unlink(missing_ok=True)

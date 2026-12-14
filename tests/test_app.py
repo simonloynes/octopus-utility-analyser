@@ -113,3 +113,15 @@ def test_ingest_deduplication_and_api(tmp_path, monkeypatch):
         assert days_with_tariffs[0]["tariffs_applied"]["gas_import"] == "Flexible Gas"
         for tid in (t1["id"], t2["id"], t3["id"], t4["id"]):
             assert client.delete(f"/api/tariffs/{tid}").status_code == 200
+
+        # Export & restore database
+        exported = client.get("/api/db/export")
+        assert exported.status_code == 200
+        assert exported.content.startswith(b"SQLite format 3\x00")
+        restored = client.post(
+            "/api/db/restore",
+            files={"file": ("octopus.db", exported.content, "application/octet-stream")},
+        )
+        assert restored.status_code == 200
+        assert restored.json()["restored"] is True
+        assert restored.json()["total_readings"] == 7
