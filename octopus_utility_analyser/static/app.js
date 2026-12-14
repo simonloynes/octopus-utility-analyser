@@ -1104,6 +1104,7 @@ function syncHomeAssistantTheme() {
         ["--card-shadow", ["--ha-card-box-shadow"]],
         ["--app-font-family", ["--ha-font-family-body", "--paper-font-body1_-_font-family", "--paper-font-common-base_-_font-family"]],
         ["--app-font-size", ["--ha-font-size-m"]],
+        ["--header-height", ["--header-height"]],
       ];
 
       let appliedAny = false;

@@ -5,18 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <title>Octopus Utility Analyser</title>
-  <link rel="stylesheet" href="static/styles.css?v=27">
-  <script src="static/app.js?v=27" defer></script>
+  <link rel="stylesheet" href="static/styles.css?v=28">
+  <script src="static/app.js?v=28" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
         <span class="brand-badge" aria-hidden="true">⚡</span>
-        <div>
-          <h1>Octopus Utility Analyser</h1>
-          <p class="subtitle" id="db-range-label">Loading data…</p>
-        </div>
+        <h1>Octopus Utility Analyser</h1>
       </div>
 
       <div class="controls">
@@ -261,6 +258,7 @@
 
       <section class="settings-section" aria-label="Database backup and restore">
         <h3 class="ev-settings-title">💾 Database Backup &amp; Restore</h3>
+        <p class="card-hint" id="db-range-label">Loading data…</p>
         <div class="db-actions-row">
           <a href="api/db/export" download="octopus.db" class="btn btn-ghost">Export octopus.db</a>
           <form id="db-restore-form" class="db-restore-form">
